@@ -2,6 +2,7 @@ import { type App, Modal, Notice, SearchComponent } from "obsidian";
 import type { NarrationVoice, VoiceListResponse } from "../api/types";
 import { filterVoices } from "../lib/voiceFilter";
 import { defaultRowLabel, previewAriaLabel } from "../lib/voiceLabels";
+import { VoicePreviewPlayer } from "../lib/voicePreview";
 
 /*
  * Modal for the "Choose narration voice" command. The first row resets to
@@ -12,8 +13,16 @@ import { defaultRowLabel, previewAriaLabel } from "../lib/voiceLabels";
  * row); a preview keeps playing when the search hides its row.
  */
 export class VoicePickerModal extends Modal {
-	private audio: HTMLAudioElement | null = null;
-	private playingId: string | null = null;
+	private readonly preview = new VoicePreviewPlayer(() => new Audio(), {
+		onChange: (id, playing) => {
+			this.setButton(id, playing);
+		},
+		onFail: (id) => {
+			new Notice(
+				`Valeon: Couldn't play the ${this.names.get(id) ?? "voice"} preview.`,
+			);
+		},
+	});
 	private readonly buttons = new Map<string, HTMLButtonElement>();
 	private readonly names = new Map<string, string>();
 	private readonly rows = new Map<string, HTMLElement>();
@@ -115,7 +124,7 @@ export class VoicePickerModal extends Modal {
 			this.buttons.set(voice.id, play);
 			this.names.set(voice.id, voice.displayName);
 			play.addEventListener("click", () => {
-				this.togglePreview(voice, url);
+				this.preview.toggle(voice.id, url);
 			});
 		}
 		row
@@ -125,58 +134,13 @@ export class VoicePickerModal extends Modal {
 			});
 	}
 
-	private togglePreview(voice: NarrationVoice, url: string) {
-		const id = voice.id;
-		const wasPlaying = this.playingId === id;
-		this.stopPreview();
-		if (wasPlaying) return;
-		const audio = this.audio ?? new Audio();
-		this.audio = audio;
-		audio.src = url;
-		audio.onended = () => {
-			this.stopPreview();
-		};
-		this.playingId = id;
-		this.setButton(id, "■");
-		audio.onerror = () => {
-			this.failPreview(id);
-		};
-		void audio.play().catch((err: unknown) => {
-			// A superseded play() rejects with AbortError; only reset if this
-			// preview is still the current one.
-			if (err instanceof DOMException && err.name === "AbortError") {
-				if (this.playingId === id) this.stopPreview();
-				return;
-			}
-			this.failPreview(id);
-		});
-	}
-
-	private failPreview(id: string) {
-		if (this.playingId !== id) return;
-		this.stopPreview();
-		new Notice(
-			`Valeon: Couldn't play the ${this.names.get(id) ?? "voice"} preview.`,
-		);
-	}
-
-	private stopPreview() {
-		if (this.audio) {
-			this.audio.pause();
-			this.audio.onended = null;
-			this.audio.onerror = null;
-		}
-		if (this.playingId) this.setButton(this.playingId, "▶");
-		this.playingId = null;
-	}
-
-	private setButton(id: string, glyph: string) {
+	private setButton(id: string, playing: boolean) {
 		const btn = this.buttons.get(id);
 		if (!btn) return;
-		btn.setText(glyph);
+		btn.setText(playing ? "■" : "▶");
 		btn.setAttribute(
 			"aria-label",
-			previewAriaLabel(this.names.get(id) ?? "voice", glyph === "■"),
+			previewAriaLabel(this.names.get(id) ?? "voice", playing),
 		);
 	}
 
@@ -186,8 +150,7 @@ export class VoicePickerModal extends Modal {
 	}
 
 	onClose() {
-		this.stopPreview();
-		this.audio = null;
+		this.preview.dispose();
 		this.buttons.clear();
 		this.names.clear();
 		this.rows.clear();
