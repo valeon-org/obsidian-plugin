@@ -16,6 +16,12 @@ export type PreviewAudio = {
 export class VoicePreviewPlayer {
 	private audio: PreviewAudio | null = null;
 	private playingId: string | null = null;
+	/**
+	 * Bumped by every start and stop. Callbacks of an earlier start compare
+	 * against it, not the voice id: within one media task the same voice
+	 * can be stopped and started again before the first play() rejects.
+	 */
+	private attempt = 0;
 
 	constructor(
 		private readonly createAudio: () => PreviewAudio,
@@ -35,27 +41,30 @@ export class VoicePreviewPlayer {
 		if (wasPlaying) return;
 		const audio = this.audio ?? this.createAudio();
 		this.audio = audio;
+		const attempt = ++this.attempt;
 		audio.src = url;
 		audio.onended = () => {
-			this.stop();
+			if (attempt === this.attempt) this.stop();
 		};
 		this.playingId = id;
 		this.hooks.onChange(id, true);
 		audio.onerror = () => {
-			this.fail(id);
+			this.fail(attempt);
 		};
 		void audio.play().catch((err: unknown) => {
-			// A superseded play() rejects with AbortError; only reset if this
-			// preview is still the current one.
+			// A superseded play() rejects (with AbortError) after a later
+			// click has already moved on; ignore it.
+			if (attempt !== this.attempt) return;
 			if (err instanceof DOMException && err.name === "AbortError") {
-				if (this.playingId === id) this.stop();
+				this.stop();
 				return;
 			}
-			this.fail(id);
+			this.fail(attempt);
 		});
 	}
 
 	stop() {
+		this.attempt++;
 		if (this.audio) {
 			this.audio.pause();
 			this.audio.onended = null;
@@ -71,8 +80,9 @@ export class VoicePreviewPlayer {
 		this.audio = null;
 	}
 
-	private fail(id: string) {
-		if (this.playingId !== id) return;
+	private fail(attempt: number) {
+		const id = this.playingId;
+		if (attempt !== this.attempt || id === null) return;
 		this.stop();
 		this.hooks.onFail(id);
 	}
