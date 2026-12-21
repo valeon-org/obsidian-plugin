@@ -2,9 +2,8 @@ import type { OnDarkTwin } from "../lib/on-dark-twins";
 
 /*
  * Wire types for the Valeon Obsidian HTTP API. These mirror the
- * structures defined in valeon-blog/convex/obsidian.ts and
- * valeon-blog/convex/http.ts; keep them in sync when the server
- * surface changes.
+ * structures defined in valeon-org/backend's convex/obsidian.ts and
+ * convex/http.ts; keep them in sync when the server surface changes.
  */
 
 export type ObsidianFrontmatter = {
@@ -209,7 +208,7 @@ export type ResolveRefsResponse = {
 };
 
 // AI cover image generation. Mirrors the /api/obsidian/covers/* routes
-// in valeon-blog/convex/http.ts.
+// in valeon-org/backend's convex/http.ts.
 //
 // These types are hand-maintained on purpose. This repository is public,
 // so it carries the minimal subset of Valeon's contract that the plugin
