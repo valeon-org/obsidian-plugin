@@ -61,6 +61,15 @@
 	color: var(--text-warning, #f0b72f);
 }
 
+.valeon-voice-search {
+	margin-bottom: 8px;
+}
+
+.valeon-voice-empty {
+	padding: 12px 0;
+	text-align: center;
+}
+
 .valeon-voice-list {
 	display: flex;
 	flex-direction: column;
