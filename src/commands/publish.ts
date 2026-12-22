@@ -10,7 +10,7 @@ import { cachedMediaMap, resolveStorageIds } from "../lib/media-cache";
 import { onDarkTwinPath, pairOnDarkTwins } from "../lib/on-dark-twins";
 import { sha256Hex } from "../lib/sha256";
 import { slugFromFolder } from "../lib/slug";
-import { withVoiceClear } from "../lib/voiceLint";
+import { withVoiceClear } from "../lib/wire-frontmatter";
 
 /*
  * `Valeon: Publish` — full push pipeline.
