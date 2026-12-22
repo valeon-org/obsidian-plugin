@@ -17,10 +17,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      # actions/checkout@v4 turns the pushed tag into a lightweight one, so
-      # fetch the real (annotated) tag object back. Fail before any build.
+      # actions/checkout@v4 turned the pushed tag into a lightweight one;
+      # v6.0.2 and later fetch the tag ref itself, which keeps the annotation.
+      # Fetch the tag object explicitly anyway, so this check does not depend
+      # on that behaviour, and fail before any build unless it is annotated.
       - name: Require an annotated tag
         env:
           TAG_NAME: ${{ github.ref_name }}
