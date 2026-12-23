@@ -40,8 +40,9 @@ export class FavouriteStars {
 	async toggle(voice: string): Promise<void> {
 		if (this.inFlight) return;
 		this.inFlight = true;
-		this.hooks.redraw();
 		try {
+			// Inside the try, so a failed redraw can't leave the stars busy.
+			this.hooks.redraw();
 			this.ids = new Set(await this.send(voice, !this.ids.has(voice)));
 		} catch (err) {
 			this.hooks.failed(err instanceof Error ? err.message : String(err));
