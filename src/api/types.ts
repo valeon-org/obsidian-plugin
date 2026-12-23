@@ -295,7 +295,15 @@ export type VoiceListResponse = {
 	voices: NarrationVoice[];
 	authorVoice: string | null;
 	platformVoice: string;
+	/**
+	 * The author's favourite voice ids, first starred first; `voices` lists
+	 * them first. Absent from a site older than favourite voices.
+	 */
+	favouriteVoiceIds?: string[];
 };
+
+const isStringArray = (v: unknown): v is string[] =>
+	Array.isArray(v) && v.every((id) => typeof id === "string");
 
 /** Validate a voice list at the boundary, like `parseCoverAxes`. */
 export function parseVoiceList(raw: unknown): VoiceListResponse {
@@ -313,13 +321,34 @@ export function parseVoiceList(raw: unknown): VoiceListResponse {
 				typeof v.displayName === "string",
 		) &&
 		(value.authorVoice === null || typeof value.authorVoice === "string") &&
-		typeof value.platformVoice === "string";
+		typeof value.platformVoice === "string" &&
+		(value.favouriteVoiceIds === undefined ||
+			isStringArray(value.favouriteVoiceIds));
 	if (!wellFormed) {
 		throw new Error(
 			"Valeon: unrecognised narration voice list. Update the plugin to match the site.",
 		);
 	}
 	return value as VoiceListResponse;
+}
+
+/** Mirrors POST /api/obsidian/narration/favourites (200). */
+export type FavouriteVoicesResponse = { favouriteVoiceIds: string[] };
+
+/** Validate a favourite-voices change response at the boundary. */
+export function parseFavouriteVoices(raw: unknown): FavouriteVoicesResponse {
+	const value = raw as Partial<FavouriteVoicesResponse> | null;
+	if (
+		!value ||
+		typeof value !== "object" ||
+		Array.isArray(value) ||
+		!isStringArray(value.favouriteVoiceIds)
+	) {
+		throw new Error(
+			"Valeon: unrecognised favourite voices response. Update the plugin to match the site.",
+		);
+	}
+	return { favouriteVoiceIds: value.favouriteVoiceIds };
 }
 
 // AI authoring suggestions (AI-backed). Both pre-fill editable
