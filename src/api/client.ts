@@ -24,7 +24,7 @@ import type {
 	Whoami,
 	WireFrontmatter,
 } from "./types";
-import { parseCoverAxes, parseVoiceList } from "./types";
+import { parseCoverAxes, parseFavouriteVoices, parseVoiceList } from "./types";
 
 /** The `media/exists` route accepts at most this many ids per call. */
 const MEDIA_EXISTS_MAX = 500;
@@ -167,6 +167,23 @@ export class ValeonApi {
 	async listNarrationVoices(): Promise<VoiceListResponse> {
 		const raw = await this.request<unknown>("/api/obsidian/narration/voices");
 		return parseVoiceList(raw);
+	}
+
+	/**
+	 * Stars (`favourite: true`) or unstars one of this author's favourite
+	 * voices. Resolves to the favourites after the change, first starred
+	 * first; a refusal (retired voice, a 21st favourite) rejects with the
+	 * site's message.
+	 */
+	async setFavouriteVoice(
+		voice: string,
+		favourite: boolean,
+	): Promise<string[]> {
+		const raw = await this.request<unknown>(
+			"/api/obsidian/narration/favourites",
+			{ voice, favourite },
+		);
+		return parseFavouriteVoices(raw).favouriteVoiceIds;
 	}
 
 	/**
