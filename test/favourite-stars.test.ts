@@ -107,4 +107,30 @@ describe("FavouriteStars", () => {
 		await done;
 		expect(redraws()).toBe(2);
 	});
+
+	test("a redraw that throws once leaves the stars usable", async () => {
+		const { send, calls } = controlledSend();
+		let throwNext = true;
+		const errors: string[] = [];
+		const stars = new FavouriteStars(new Set(), send, {
+			redraw: () => {
+				if (throwNext) {
+					throwNext = false;
+					throw new Error("redraw failed");
+				}
+			},
+			failed: (message) => {
+				errors.push(message);
+			},
+		});
+		await stars.toggle("slate").catch(() => {});
+		expect(stars.busy).toBe(false);
+		expect(errors).toEqual(["redraw failed"]);
+		const next = stars.toggle("slate");
+		expect(calls.map((c) => c.voice)).toEqual(["slate"]);
+		calls[0]?.resolve(["slate"]);
+		await next;
+		expect(stars.isOn("slate")).toBe(true);
+		expect(stars.busy).toBe(false);
+	});
 });
