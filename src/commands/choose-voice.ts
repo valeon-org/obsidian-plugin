@@ -25,24 +25,30 @@ export async function runChooseVoice(args: {
 	}
 	const current = parseNote(await app.vault.read(file)).frontmatter.voice;
 
-	new VoicePickerModal(app, list, current, (choice) => {
-		void applyVoice(app, file, choice)
-			.then(async () => {
-				// Refresh so lint knows a voice just picked from the live list.
-				// Lint only warns on unknown voices, so a failure is ignored.
-				try {
-					await cache.refresh(api);
-					await save();
-				} catch {
-					/* ignore */
-				}
-			})
-			.catch((err: unknown) => {
-				new Notice(
-					`Valeon: couldn't set the voice — ${err instanceof Error ? err.message : String(err)}`,
-				);
-			});
-	}).open();
+	new VoicePickerModal(
+		app,
+		list,
+		current,
+		(choice) => {
+			void applyVoice(app, file, choice)
+				.then(async () => {
+					// Refresh so lint knows a voice just picked from the live list.
+					// Lint only warns on unknown voices, so a failure is ignored.
+					try {
+						await cache.refresh(api);
+						await save();
+					} catch {
+						/* ignore */
+					}
+				})
+				.catch((err: unknown) => {
+					new Notice(
+						`Valeon: couldn't set the voice — ${err instanceof Error ? err.message : String(err)}`,
+					);
+				});
+		},
+		(voice, favourite) => api.setFavouriteVoice(voice, favourite),
+	).open();
 }
 
 async function applyVoice(app: App, file: TFile, choice: string | null) {

@@ -1,5 +1,6 @@
 import { type App, Modal, Notice, SearchComponent } from "obsidian";
 import type { NarrationVoice, VoiceListResponse } from "../api/types";
+import { favouriteSet, starGlyph, starLabel } from "../lib/voiceFavourites";
 import { filterVoices } from "../lib/voiceFilter";
 import { defaultRowLabel, previewAriaLabel } from "../lib/voiceLabels";
 import { VoicePreviewPlayer } from "../lib/voicePreview";
@@ -11,6 +12,15 @@ import { VoicePreviewPlayer } from "../lib/voicePreview";
  * serves every row and is stopped when the modal closes. A search box
  * above the list hides the voices that don't match (never the default
  * row); a preview keeps playing when the search hides its row.
+ *
+ * With `onFavourite`, and a list that carries `favouriteVoiceIds` (a site
+ * with favourite voices), each voice row also has a star (★ on, ☆ off)
+ * before Select. A click disables that star, asks the site to change it,
+ * then redraws every star from the returned favourites (the site may have
+ * pruned others); a failure re-enables it with a notice. A star never
+ * selects a voice. Rows are never re-rendered or reordered while the modal
+ * is open: the site lists favourites first, so the next "Choose narration
+ * voice" shows the new order.
  */
 export class VoicePickerModal extends Modal {
 	private readonly preview = new VoicePreviewPlayer(() => new Audio(), {
@@ -26,15 +36,23 @@ export class VoicePickerModal extends Modal {
 	private readonly buttons = new Map<string, HTMLButtonElement>();
 	private readonly names = new Map<string, string>();
 	private readonly rows = new Map<string, HTMLElement>();
+	private readonly stars = new Map<string, HTMLButtonElement>();
 	private emptyEl: HTMLElement | null = null;
+	/** The favourite ids, or null when stars aren't shown. */
+	private favourites: Set<string> | null;
 
 	constructor(
 		app: App,
 		private readonly list: VoiceListResponse,
 		private readonly current: string | undefined,
 		private readonly onChoose: (voice: string | null) => void,
+		private readonly onFavourite?: (
+			voice: string,
+			favourite: boolean,
+		) => Promise<string[]>,
 	) {
 		super(app);
+		this.favourites = onFavourite ? favouriteSet(list) : null;
 	}
 
 	onOpen() {
@@ -127,11 +145,48 @@ export class VoicePickerModal extends Modal {
 				this.preview.toggle(voice.id, url);
 			});
 		}
+		if (this.favourites) {
+			const star = row.createEl("button", {
+				cls: "valeon-voice-star",
+				attr: { "aria-label": starLabel(voice.displayName) },
+			});
+			this.stars.set(voice.id, star);
+			this.drawStar(voice.id);
+			star.addEventListener("click", () => {
+				void this.toggleFavourite(voice.id);
+			});
+		}
 		row
 			.createEl("button", { text: "Select", cls: "mod-cta" })
 			.addEventListener("click", () => {
 				this.choose(voice.id);
 			});
+	}
+
+	private drawStar(id: string) {
+		const star = this.stars.get(id);
+		if (!star) return;
+		const on = this.favourites?.has(id) ?? false;
+		star.setText(starGlyph(on));
+		star.setAttribute("aria-pressed", String(on));
+		star.toggleClass("is-favourite", on);
+	}
+
+	private async toggleFavourite(id: string) {
+		const star = this.stars.get(id);
+		if (!star || !this.onFavourite || !this.favourites) return;
+		star.disabled = true;
+		try {
+			const ids = await this.onFavourite(id, !this.favourites.has(id));
+			this.favourites = new Set(ids);
+			for (const starId of this.stars.keys()) this.drawStar(starId);
+		} catch (err) {
+			new Notice(
+				`Valeon: Couldn't update your favourite voices — ${err instanceof Error ? err.message : String(err)}`,
+			);
+		} finally {
+			star.disabled = false;
+		}
 	}
 
 	private setButton(id: string, playing: boolean) {
@@ -154,6 +209,7 @@ export class VoicePickerModal extends Modal {
 		this.buttons.clear();
 		this.names.clear();
 		this.rows.clear();
+		this.stars.clear();
 		this.emptyEl = null;
 		this.contentEl.empty();
 	}

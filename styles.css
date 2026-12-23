@@ -104,3 +104,16 @@
 .valeon-voice-tags {
 	font-size: var(--font-ui-smaller);
 }
+
+/* The favourite star before Select: muted when off, yellow when on. */
+.valeon-voice-star {
+	border: none;
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-medium);
+}
+
+.valeon-voice-star.is-favourite {
+	color: var(--color-yellow);
+}
